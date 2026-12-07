@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /pages/{pageId} {
+      allow read: if resource.data.isPublished == true || (request.auth != null && request.auth.uid == resource.data.userId);
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    match /page_links/{linkId} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    match /short_links/{linkId} {
+      allow read: if true;
+      allow create: if request.resource.data.userId == null || (request.auth != null && request.resource.data.userId == request.auth.uid);
+      allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    match /clicks/{clickId} {
+      allow read: if request.auth != null;
+      allow create: if true;
+    }
+
+    match /reports/{reportId} {
+      allow create: if true;
+      allow read: if false;
+    }
+
+    match /themes/{themeId} {
+      allow read: if true;
+    }
+
+    match /reserved_slugs/{slug} {
+      allow read: if true;
+    }
+  }
+}
