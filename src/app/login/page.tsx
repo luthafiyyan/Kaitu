@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
-import { firebaseAuth, googleProvider } from "@/lib/firebase/client";
+import { getFirebaseAuth, getGoogleProvider } from "@/lib/firebase/client";
 import { appConfig } from "@/lib/env";
 import { Logo } from "@/components/ui/logo";
 import { Card } from "@/components/ui/card";
@@ -36,7 +36,7 @@ export default function LoginPage() {
 
     try {
       const cred = await signInWithEmailAndPassword(
-        firebaseAuth,
+        getFirebaseAuth(),
         email.trim(),
         password
       );
@@ -55,7 +55,7 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const cred = await signInWithPopup(firebaseAuth, googleProvider);
+      const cred = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
       const idToken = await cred.user.getIdToken();
       await createServerSession(idToken);
       router.push("/dashboard");

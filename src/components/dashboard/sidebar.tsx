@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { signOut } from "firebase/auth";
-import { firebaseAuth } from "@/lib/firebase/client";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 
 interface SidebarProps {
   user: {
@@ -50,7 +50,7 @@ export function DashboardSidebar({ user }: SidebarProps) {
   const planLabel = user.plan === "pro" ? "Paket Pro" : "Paket Gratis";
 
   const handleLogout = async () => {
-    await signOut(firebaseAuth).catch(() => {});
+    await signOut(getFirebaseAuth()).catch(() => {});
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();

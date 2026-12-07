@@ -9,7 +9,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { Check, X } from "lucide-react";
-import { firebaseAuth, googleProvider } from "@/lib/firebase/client";
+import { getFirebaseAuth, getGoogleProvider } from "@/lib/firebase/client";
 import { appConfig, getDisplayHost } from "@/lib/env";
 import { Logo } from "@/components/ui/logo";
 import { Card } from "@/components/ui/card";
@@ -96,7 +96,7 @@ function RegisterForm() {
     setLoading(true);
     try {
       const cred = await createUserWithEmailAndPassword(
-        firebaseAuth,
+        getFirebaseAuth(),
         email.trim(),
         password
       );
@@ -140,7 +140,7 @@ function RegisterForm() {
     setError("");
     setLoading(true);
     try {
-      const cred = await signInWithPopup(firebaseAuth, googleProvider);
+      const cred = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
       const idToken = await cred.user.getIdToken();
       await createServerSession(idToken);
       router.push("/dashboard");

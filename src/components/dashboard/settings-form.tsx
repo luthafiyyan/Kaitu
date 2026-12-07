@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { updatePassword } from "firebase/auth";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { firebaseAuth, firebaseStorage } from "@/lib/firebase/client";
+import { getFirebaseAuth, getFirebaseStorage } from "@/lib/firebase/client";
 import { getDisplayHost } from "@/lib/env";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -60,7 +60,7 @@ export function SettingsForm({ user }: SettingsFormProps) {
     try {
       const ext = file.name.split(".").pop() || "png";
       const storageRef = ref(
-        firebaseStorage,
+        getFirebaseStorage(),
         `avatars/${user.id}/avatar-${Date.now()}.${ext}`
       );
       await uploadBytes(storageRef, file);
@@ -116,11 +116,12 @@ export function SettingsForm({ user }: SettingsFormProps) {
       return;
     }
     try {
-      if (!firebaseAuth.currentUser) {
+      const auth = getFirebaseAuth();
+      if (!auth.currentUser) {
         setPwMsg("Sesi login tidak ditemukan. Silakan masuk ulang.");
         return;
       }
-      await updatePassword(firebaseAuth.currentUser, newPassword);
+      await updatePassword(auth.currentUser, newPassword);
       setNewPassword("");
       setPwMsg("Password berhasil diperbarui.");
     } catch {
