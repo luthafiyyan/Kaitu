@@ -3,13 +3,38 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import {
+  getRedirectResult,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+} from "firebase/auth";
 import { getFirebaseAuth, getGoogleProvider } from "@/lib/firebase/client";
 import { appConfig } from "@/lib/env";
 import { Logo } from "@/components/ui/logo";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || "";
+  if (code === "auth/unauthorized-domain") {
+    return "Domain ini belum diizinkan di Firebase Console (Authentication → Settings → Authorized domains).";
+  }
+  if (code === "auth/operation-not-allowed") {
+    return "Login Google belum diaktifkan di Firebase Console (Authentication → Sign-in method).";
+  }
+  if (code === "auth/invalid-api-key") {
+    return "Konfigurasi NEXT_PUBLIC_FIREBASE_API_KEY belum diset di Vercel.";
+  }
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return "Jendela login Google ditutup sebelum selesai.";
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return "Gagal masuk dengan Google. Silakan coba lagi.";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,16 +43,36 @@ export default function LoginPage() {
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
 
-  const createServerSession = async (idToken: string) => {
+  const createServerSession = React.useCallback(async (idToken: string) => {
     const res = await fetch("/api/auth/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
     });
     if (!res.ok) {
-      throw new Error("Gagal membuat sesi login.");
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(data.error || "Gagal membuat sesi login.");
     }
-  };
+  }, []);
+
+  React.useEffect(() => {
+    const auth = getFirebaseAuth();
+    getRedirectResult(auth)
+      .then(async (cred) => {
+        if (!cred) return;
+        setLoading(true);
+        const idToken = await cred.user.getIdToken();
+        await createServerSession(idToken);
+        router.push("/dashboard");
+        router.refresh();
+      })
+      .catch((err) => {
+        setError(mapFirebaseAuthError(err));
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [createServerSession, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,14 +99,21 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     setError("");
     setLoading(true);
+    const auth = getFirebaseAuth();
+    const provider = getGoogleProvider();
     try {
-      const cred = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
+      const cred = await signInWithPopup(auth, provider);
       const idToken = await cred.user.getIdToken();
       await createServerSession(idToken);
       router.push("/dashboard");
       router.refresh();
-    } catch {
-      setError("Gagal masuk dengan Google. Pastikan domain sudah diizinkan di Firebase.");
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === "auth/popup-blocked") {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      setError(mapFirebaseAuthError(err));
     } finally {
       setLoading(false);
     }

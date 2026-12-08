@@ -5,6 +5,13 @@ import {
 } from "@/lib/firebase/server-auth";
 
 export async function POST(request: Request) {
+  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
+    return NextResponse.json(
+      { error: "Konfigurasi NEXT_PUBLIC_FIREBASE_API_KEY belum diset di server." },
+      { status: 500 }
+    );
+  }
+
   const body = (await request.json().catch(() => null)) as {
     idToken?: string;
   } | null;
@@ -16,7 +23,7 @@ export async function POST(request: Request) {
 
   const user = await verifyFirebaseIdToken(idToken);
   if (!user) {
-    return NextResponse.json({ error: "Token tidak valid." }, { status: 401 });
+    return NextResponse.json({ error: "Token Firebase tidak valid." }, { status: 401 });
   }
 
   const res = NextResponse.json({ ok: true, uid: user.uid });

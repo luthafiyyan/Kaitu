@@ -111,7 +111,10 @@ export async function fsGetDoc<T>(
     cache: "no-store",
   });
   if (res.status === 404) return null;
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.error("Firestore fsGetDoc error:", collection, docId, res.status, await res.text().catch(() => ""));
+    return null;
+  }
   const doc = (await res.json()) as FsDocument;
   return docToObject<T>(doc);
 }
@@ -127,7 +130,10 @@ export async function fsSetDoc<T>(
     headers: authHeaders(idToken),
     body: JSON.stringify({ fields: toFields(data) }),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.error("Firestore fsSetDoc error:", collection, docId, res.status, await res.text().catch(() => ""));
+    return null;
+  }
   const doc = (await res.json()) as FsDocument;
   return docToObject<T>(doc);
 }
@@ -146,7 +152,10 @@ export async function fsCreateDoc<T>(
     headers: authHeaders(idToken),
     body: JSON.stringify({ fields: toFields(data) }),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.error("Firestore fsCreateDoc error:", collection, customId || "", res.status, await res.text().catch(() => ""));
+    return null;
+  }
   const doc = (await res.json()) as FsDocument;
   return docToObject<T>(doc);
 }
@@ -169,7 +178,10 @@ export async function fsPatchDoc<T>(
       body: JSON.stringify({ fields: toFields(data) }),
     }
   );
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.error("Firestore fsPatchDoc error:", collection, docId, res.status, await res.text().catch(() => ""));
+    return null;
+  }
   const doc = (await res.json()) as FsDocument;
   return docToObject<T>(doc);
 }

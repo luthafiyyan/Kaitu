@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   signInWithPopup,
+  signInWithRedirect,
   updateProfile,
 } from "firebase/auth";
 import { Check, X } from "lucide-react";
@@ -62,16 +64,41 @@ function RegisterForm() {
     return () => clearTimeout(timer);
   }, [username]);
 
-  const createServerSession = async (idToken: string) => {
+  const createServerSession = React.useCallback(async (idToken: string) => {
     const res = await fetch("/api/auth/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
     });
     if (!res.ok) {
-      throw new Error("Gagal membuat sesi.");
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(data.error || "Gagal membuat sesi.");
     }
-  };
+  }, []);
+
+  React.useEffect(() => {
+    const auth = getFirebaseAuth();
+    getRedirectResult(auth)
+      .then(async (cred) => {
+        if (!cred) return;
+        setLoading(true);
+        const idToken = await cred.user.getIdToken();
+        await createServerSession(idToken);
+        router.push("/dashboard");
+        router.refresh();
+      })
+      .catch((err) => {
+        const code = (err as { code?: string })?.code;
+        if (code === "auth/unauthorized-domain") {
+          setError("Domain ini belum diizinkan di Firebase Console (Authorized domains).");
+        } else if (err instanceof Error) {
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [createServerSession, router]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,14 +166,29 @@ function RegisterForm() {
   const handleGoogleSignUp = async () => {
     setError("");
     setLoading(true);
+    const auth = getFirebaseAuth();
+    const provider = getGoogleProvider();
     try {
-      const cred = await signInWithPopup(getFirebaseAuth(), getGoogleProvider());
+      const cred = await signInWithPopup(auth, provider);
       const idToken = await cred.user.getIdToken();
       await createServerSession(idToken);
       router.push("/dashboard");
       router.refresh();
-    } catch {
-      setError("Gagal menghubungkan dengan Google.");
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || "";
+      if (code === "auth/popup-blocked") {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      if (code === "auth/unauthorized-domain") {
+        setError("Domain ini belum diizinkan di Firebase Console (Authorized domains).");
+      } else if (code === "auth/operation-not-allowed") {
+        setError("Login Google belum diaktifkan di Firebase Console.");
+      } else if (err instanceof Error && err.message) {
+        setError(err.message);
+      } else {
+        setError("Gagal menghubungkan dengan Google.");
+      }
     } finally {
       setLoading(false);
     }
